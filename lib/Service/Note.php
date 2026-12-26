@@ -54,7 +54,7 @@ class Note {
 			$this->util->logger->warning(
 				'File encoding for ' . $this->file->getPath() . ' is not UTF-8. This may cause problems.'
 			);
-			$content = mb_convert_encoding($content, 'UTF-8');
+			$content = Util::toUtf8($content);
 		}
 		$content = str_replace([ pack('H*', 'FEFF'), pack('H*', 'FFEF'), pack('H*', 'EFBBBF') ], '', $content);
 		return $content;

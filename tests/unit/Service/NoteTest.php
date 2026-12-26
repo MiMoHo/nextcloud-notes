@@ -76,6 +76,35 @@ class NoteTest extends NotesTestCase {
 		self::assertSame('# Heading', $this->note(self::NOTES_PATH . '/a.md', "\u{FEFF}# Heading")->getContent());
 	}
 
+	/**
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public static function encodings(): array {
+		$text = "Grüße – 5 €\nzweite Zeile";
+		return [
+			'Windows-1252' => ["Gr\xFC\xDFe \x96 5 \x80\nzweite Zeile", $text],
+			'UTF-16, little endian' => ["\xFF\xFE" . mb_convert_encoding($text, 'UTF-16LE', 'UTF-8'), $text],
+			'UTF-16, big endian' => ["\xFE\xFF" . mb_convert_encoding($text, 'UTF-16BE', 'UTF-8'), $text],
+			'UTF-8 with a single other byte' => [$text . " \xE4", $text . ' ä'],
+			'a character that was cut off' => ["Gr\xC3", 'GrÃ'],
+			'emojis next to other bytes' => ["📝日 \xE4", '📝日 ä'],
+		];
+	}
+
+	#[DataProvider('encodings')]
+	public function testTextInOtherEncodingsIsReadWithoutLoss(string $content, string $expected): void {
+		self::assertSame($expected, $this->note(self::NOTES_PATH . '/a.txt', $content)->getContent());
+	}
+
+	public function testALargeFileInAnotherEncodingIsReadCompletely(): void {
+		$content = str_repeat("Zeile mit \xFCber zehn Zeichen und 📝\n", 100000);
+
+		self::assertSame(
+			md5(str_repeat("Zeile mit über zehn Zeichen und 📝\n", 100000)),
+			md5($this->note(self::NOTES_PATH . '/a.txt', $content)->getContent()),
+		);
+	}
+
 	public function testEmptyFileOnObjectStorageReadsAsEmptyString(): void {
 		// object storage returns false rather than '' for a zero-byte file
 		self::assertSame('', $this->note(self::NOTES_PATH . '/a.md', false, 0)->getContent());
